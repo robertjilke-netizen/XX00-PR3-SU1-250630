@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="de">
+    <!-- Robert Jilke, XX00-PR3-SU1-250630, 29.08.2025 -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tierfutter Webshop - MySQL Version</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🐕🐱 Tierfutter Webshop</h1>
+            <p>Hochwertiges Futter für Ihr Haustier</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('search')">
+                <span class="status-indicator" id="db-status"></span>
+                Produktsuche
+            </button>
+            <button class="nav-tab" onclick="showTab('admin')">Produkt hinzufügen</button>
+        </div>
+
+        <div class="tab-content">
+            <!-- Produktsuche Tab -->
+            <div id="search-tab" class="tab-pane active">
+                <div class="search-form">
+                    <h2>🔍 Produktsuche</h2>
+                    
+                    <!-- Erweiterte Suchoptionen -->
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="search-name">🏷️ Produktname:</label>
+                            <input type="text" id="search-name" placeholder="z.B. Premium, Trockenfutter..."
+                                   onkeyup="handleSearchKeyup(event)">
+                        </div>
+                        <div class="form-group">
+                            <label for="tierart">Tierart auswählen:</label>
+                            <select id="tierart">
+                                <option value="">🐾 Alle Tierarten</option>
+                                <option value="1">🐕 Hunde</option>
+                                <option value="2">🐱 Katzen</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+
+                    
+                    <div class="search-buttons">
+                        <button class="btn" onclick="searchProducts()">🔍 Suchen</button>
+                        <button class="btn btn-secondary" onclick="resetSearch()">🔄 Zurücksetzen</button>
+                    </div>
+                </div>
+
+                <div id="search-results" style="display: none;">
+                    <div class="sort-controls">
+                        <span class="sort-label">Sortieren nach:</span>
+                        <select id="sort-field" onchange="applySorting()">
+                            <option value="">-- Bitte wählen --</option>
+                            <option value="preis">💰 Preis</option>
+                            <option value="bez">🏷️ Name</option>
+                            <option value="id">🔢 Produkt-ID</option>
+                            <option value="tierart">🐾 Tierart</option>
+                        </select>
+                        <select id="sort-direction" onchange="applySorting()" style="margin-left: 10px;">
+                            <option value="asc">▲ Aufsteigend</option>
+                            <option value="desc">▼ Absteigend</option>
+                        </select>
+                    </div>
+                    
+                    <div id="results-info" class="results-info"></div>
+                    <div id="loading" class="loading" style="display: none;">
+                        Lade Produkte...
+                    </div>
+                    <div id="products-container" class="products-grid"></div>
+                </div>
+            </div>
+
+            <!-- Admin Tab -->
+            <div id="admin-tab" class="tab-pane">
+                <div class="admin-form">
+                    <h2>➕ Neues Produkt hinzufügen</h2>
+                    <form id="product-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="product-id">📋 Produkt-ID:</label>
+                                <input type="text" id="product-id" required maxlength="30" 
+                                       placeholder="z.B. HF001 oder KF001">
+                            </div>
+                            <div class="form-group">
+                                <label for="product-name">🏷️ Produktbezeichnung:</label>
+                                <input type="text" id="product-name" required maxlength="255"
+                                       placeholder="z.B. Premium Hundefutter">
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="product-description">📝 Beschreibung:</label>
+                            <textarea id="product-description" rows="3" maxlength="255"
+                                    placeholder="Kurze Beschreibung des Produkts..."></textarea>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="product-price">💰 Preis (€):</label>
+                                <input type="number" id="product-price" step="0.01" min="0" required
+                                       placeholder="z.B. 24.99">
+                            </div>
+                            <div class="form-group">
+                                <label for="product-type">🐾 Tierart:</label>
+                                <select id="product-type" required>
+                                    <option value="">Bitte wählen...</option>
+                                    <option value="1">🐕 Hund</option>
+                                    <option value="2">🐱 Katze</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn">✅ Produkt hinzufügen</button>
+                    </form>
+                </div>
+
+                <div id="admin-result"></div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .search-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            border-color: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #5a6268;
+            border-color: #545b62;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        .sort-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .sort-controls select {
+            padding: 5px 10px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            background-color: white;
+        }
+        
+        .search-highlight {
+            background-color: yellow;
+            font-weight: bold;
+        }
+        
+        .filter-active {
+            border-color: #007bff !important;
+            box-shadow: 0 0 5px rgba(0,123,255,0.3);
+        }
+    </style>
+
+    <script>
+        let currentResults = [];
+        let allResults = []; // Speichert alle ungefilterten Ergebnisse
+        let currentFilters = {
+            name: '',
+            tierart: ''
+        };
+
+        // Tab-Funktionalität
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.remove('active');
+            });
+            
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            document.getElementById(tabName + '-tab').classList.add('active');
+            document.querySelector(`button[onclick="showTab('${tabName}')"]`).classList.add('active');
+            
+            // Beim ersten Laden der Suche automatisch alle Produkte laden
+            if (tabName === 'search' && currentResults.length === 0) {
+                searchProducts();
+            }
+        }
+
+        // Enter-Taste in Suchfeld
+        function handleSearchKeyup(event) {
+            if (event.key === 'Enter') {
+                searchProducts();
+            }
+        }
+
+        // Suchfilter zurücksetzen
+        function resetSearch() {
+            document.getElementById('search-name').value = '';
+            document.getElementById('tierart').value = '';
+            document.getElementById('sort-field').value = '';
+            document.getElementById('sort-direction').value = 'asc';
+            
+            // Filter-Styles entfernen
+            document.querySelectorAll('input, select').forEach(el => {
+                el.classList.remove('filter-active');
+            });
+            
+            currentFilters = {
+                name: '',
+                tierart: ''
+            };
+            
+            searchProducts();
+        }
+
+        // Datenbankstatus prüfen
+        function checkDatabaseStatus() {
+            fetch('api/status.php')
+                .then(response => response.json())
+                .then(data => {
+                    const indicator = document.getElementById('db-status');
+                    if (data.success) {
+                        indicator.className = 'status-indicator online';
+                        indicator.title = 'Datenbank verbunden';
+                    } else {
+                        indicator.className = 'status-indicator offline';
+                        indicator.title = 'Datenbank offline: ' + data.error;
+                    }
+                })
+                .catch(() => {
+                    const indicator = document.getElementById('db-status');
+                    indicator.className = 'status-indicator offline';
+                    indicator.title = 'Verbindungsfehler';
+                });
+        }
+
+        // Erweiterte Produktsuche mit AJAX
+        function searchProducts() {
+            const searchName = document.getElementById('search-name').value.trim();
+            const tierart = document.getElementById('tierart').value;
+            const resultsDiv = document.getElementById('search-results');
+            const loadingDiv = document.getElementById('loading');
+            
+            // Filter speichern
+            currentFilters = {
+                name: searchName,
+                tierart: tierart
+            };
+            
+            // Aktive Filter visuell hervorheben
+            highlightActiveFilters();
+            
+            resultsDiv.style.display = 'block';
+            loadingDiv.style.display = 'block';
+            
+            // Alle Produkte laden (ohne serverseitige Filterung)
+            const url = 'api/search.php';
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    loadingDiv.style.display = 'none';
+                    
+                    if (data.success) {
+                        allResults = data.data;
+                        currentResults = [...allResults];
+                        applyClientSideFilters();
+                        applySorting();
+                        displayResults();
+                    } else {
+                        showError('Fehler beim Laden der Daten: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    loadingDiv.style.display = 'none';
+                    showError('Verbindungsfehler: ' + error.message);
+                });
+        }
+
+        // Client-seitige Filter anwenden
+        function applyClientSideFilters() {
+            currentResults = allResults.filter(product => {
+                // Namen-Filter
+                if (currentFilters.name) {
+                    const nameMatch = product.bez.toLowerCase().includes(currentFilters.name.toLowerCase()) ||
+                                    (product.beschr && product.beschr.toLowerCase().includes(currentFilters.name.toLowerCase()));
+                    if (!nameMatch) return false;
+                }
+                
+                // Tierart-Filter
+                if (currentFilters.tierart) {
+                    if (product.tierart.toString() !== currentFilters.tierart) return false;
+                }
+                
+                return true;
+            });
+        }
+
+        // Aktive Filter hervorheben
+        function highlightActiveFilters() {
+            const fields = ['search-name', 'tierart'];
+            
+            fields.forEach(fieldId => {
+                const field = document.getElementById(fieldId);
+                if (field.value.trim()) {
+                    field.classList.add('filter-active');
+                } else {
+                    field.classList.remove('filter-active');
+                }
+            });
+        }
+
+        // Sortierung anwenden
+        function applySorting() {
+            const sortField = document.getElementById('sort-field').value;
+            const sortDirection = document.getElementById('sort-direction').value;
+            
+            if (!sortField) {
+                displayResults();
+                return;
+            }
+            
+            currentResults.sort((a, b) => {
+                let valueA = a[sortField];
+                let valueB = b[sortField];
+                
+                // Spezielle Behandlung für verschiedene Datentypen
+                if (sortField === 'preis') {
+                    valueA = parseFloat(valueA);
+                    valueB = parseFloat(valueB);
+                } else if (sortField === 'tierart') {
+                    valueA = valueA === 1 ? 'Hund' : 'Katze';
+                    valueB = valueB === 1 ? 'Hund' : 'Katze';
+                } else {
+                    valueA = valueA.toString().toLowerCase();
+                    valueB = valueB.toString().toLowerCase();
+                }
+                
+                let comparison = 0;
+                if (valueA > valueB) comparison = 1;
+                if (valueA < valueB) comparison = -1;
+                
+                return sortDirection === 'desc' ? -comparison : comparison;
+            });
+            
+            displayResults();
+        }
+
+        // Ergebnisse anzeigen mit Highlight
+        function displayResults() {
+            const resultsInfoDiv = document.getElementById('results-info');
+            const containerDiv = document.getElementById('products-container');
+            
+            if (currentResults.length === 0) {
+                resultsInfoDiv.innerHTML = '❌ Keine Produkte gefunden.';
+                containerDiv.innerHTML = '<div class="no-results">Leider wurden keine Produkte gefunden, die Ihren Suchkriterien entsprechen.</div>';
+                return;
+            }
+            
+            // Info-Text erstellen
+            let infoText = `📊 ${currentResults.length} Produkt${currentResults.length !== 1 ? 'e' : ''} gefunden`;
+            
+            const activeFilters = [];
+            if (currentFilters.name) activeFilters.push(`Name: "${currentFilters.name}"`);
+            if (currentFilters.tierart) {
+                const tierartText = currentFilters.tierart === '1' ? 'Hunde' : 'Katzen';
+                activeFilters.push(`Tierart: ${tierartText}`);
+            }
+            
+            if (activeFilters.length > 0) {
+                infoText += ` (Filter: ${activeFilters.join(', ')})`;
+            }
+            
+            resultsInfoDiv.innerHTML = infoText;
+            
+            // Produkte anzeigen
+            containerDiv.innerHTML = currentResults.map(product => {
+                let highlightedName = escapeHtml(product.bez);
+                let highlightedDescription = escapeHtml(product.beschr || 'Keine Beschreibung verfügbar');
+                
+                // Namen-Suche hervorheben
+                if (currentFilters.name) {
+                    const regex = new RegExp(`(${escapeRegex(currentFilters.name)})`, 'gi');
+                    highlightedName = highlightedName.replace(regex, '<span class="search-highlight">$1</span>');
+                    highlightedDescription = highlightedDescription.replace(regex, '<span class="search-highlight">$1</span>');
+                }
+                
+                return `
+                    <div class="product-card">
+                        <div class="product-id">${escapeHtml(product.id)}</div>
+                        <div class="product-type ${product.tierart === 2 ? 'cat' : ''}">${product.tierart === 1 ? '🐕 Hund' : '🐱 Katze'}</div>
+                        <div class="product-title">${highlightedName}</div>
+                        <div class="product-description">${highlightedDescription}</div>
+                        <div class="product-price">${parseFloat(product.preis).toFixed(2)} €</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Neues Produkt hinzufügen mit AJAX
+        document.getElementById('product-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const newProduct = {
+                id: document.getElementById('product-id').value.trim(),
+                bez: document.getElementById('product-name').value.trim(),
+                beschr: document.getElementById('product-description').value.trim(),
+                preis: parseFloat(document.getElementById('product-price').value),
+                tierart: parseInt(document.getElementById('product-type').value)
+            };
+            
+            // Client-seitige Validierung
+            if (!newProduct.id || !newProduct.bez || !newProduct.preis || !newProduct.tierart) {
+                showError('Bitte füllen Sie alle Pflichtfelder aus!');
+                return;
+            }
+            
+            if (newProduct.preis <= 0) {
+                showError('Der Preis muss größer als 0 sein!');
+                return;
+            }
+            
+            // AJAX-Request
+            fetch('api/add_product.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(newProduct)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showProductAdded(data.data);
+                    this.reset();
+                    
+                    // Suchergebnisse aktualisieren falls sichtbar
+                    if (currentResults.length > 0) {
+                        searchProducts();
+                    }
+                } else {
+                    showError('Fehler beim Hinzufügen: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showError('Verbindungsfehler: ' + error.message);
+            });
+        });
+        
+        function showProductAdded(product) {
+            const resultDiv = document.getElementById('admin-result');
+            resultDiv.innerHTML = `
+                <div class="success-message">
+                    <h3>✅ Produkt erfolgreich hinzugefügt!</h3>
+                    <div class="product-card" style="margin-top: 15px;">
+                        <div class="product-type ${product.tierart === 2 ? 'cat' : ''}">${product.tierart === 1 ? '🐕 Hund' : '🐱 Katze'}</div>
+                        <div class="product-title">${escapeHtml(product.bez)}</div>
+                        <div class="product-description">${escapeHtml(product.beschr || 'Keine Beschreibung')}</div>
+                        <div class="product-price">${parseFloat(product.preis).toFixed(2)} €</div>
+                        <small style="color: #666;">Produkt-ID: ${escapeHtml(product.id)}</small>
+                    </div>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                resultDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        function showError(message) {
+            const resultDiv = document.getElementById('admin-result');
+            resultDiv.innerHTML = `
+                <div class="error-message">
+                    <h3>❌ Fehler</h3>
+                    <p>${escapeHtml(message)}</p>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                resultDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        // HTML escapen für Sicherheit
+        function escapeHtml(text) {
+            if (!text) return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // RegEx escapen für Sicherheit
+        function escapeRegex(text) {
+            return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // Beim Laden der Seite
+        window.addEventListener('load', function() {
+            checkDatabaseStatus();
+            
+            // Automatisch alle Produkte beim ersten Besuch laden
+            searchProducts();
+        });
+    </script>
+</body>
+</html>
